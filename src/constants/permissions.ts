@@ -1,0 +1,26 @@
+export const PERMISSIONS = [
+  { key: '*', description: 'Unrestricted platform administration.' },
+  { key: 'dashboard.read', description: 'Read platform dashboard statistics.' },
+  { key: 'users.read', description: 'Read user accounts and activity.' },
+  { key: 'users.manage', description: 'Create user accounts and send invitations.' },
+  { key: 'users.block', description: 'Block and unblock user accounts.' },
+  { key: 'users.delete', description: 'Delete user accounts.' },
+  { key: 'users.assign_role', description: 'Assign user roles.' },
+  { key: 'movies.read', description: 'Read movie records and drafts.' },
+  { key: 'movies.create', description: 'Create movie records.' },
+  { key: 'movies.update', description: 'Update movie records.' },
+  { key: 'movies.delete', description: 'Delete movie records and media.' },
+  { key: 'movies.publish', description: 'Publish and unpublish movies.' },
+  { key: 'movies.feature', description: 'Feature and unfeature movies.' },
+  { key: 'movies.upload', description: 'Upload licensed movie and artwork files.' },
+  { key: 'categories.read', description: 'Read movie categories.' },
+  { key: 'categories.manage', description: 'Create and manage categories.' },
+  { key: 'genres.read', description: 'Read movie genres.' },
+  { key: 'genres.manage', description: 'Create and manage genres.' },
+  { key: 'roles.read', description: 'Read platform roles.' },
+  { key: 'roles.manage', description: 'Create, update, and assign role permissions.' },
+  { key: 'permissions.manage', description: 'Create and remove permission definitions.' },
+  { key: 'audit_logs.read', description: 'Read platform audit logs.' },
+] as const;
+
+export type PermissionKey = (typeof PERMISSIONS)[number]['key'];

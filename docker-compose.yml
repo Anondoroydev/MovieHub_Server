@@ -1,0 +1,88 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: moviehub
+      POSTGRES_USER: moviehub
+      POSTGRES_PASSWORD: moviehub-local-only
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moviehub -d moviehub"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: moviehub-local
+      MINIO_ROOT_PASSWORD: moviehub-local-only
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+  create-media-bucket:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_started
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "attempt=0; until mc alias set local http://minio:9000 moviehub-local moviehub-local-only; do attempt=$$((attempt + 1)); [ $$attempt -lt 30 ] || exit 1; sleep 2; done; mc mb --ignore-existing local/moviehub"
+
+  migrate:
+    build:
+      context: .
+      target: build
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://moviehub:moviehub-local-only@postgres:5432/moviehub?schema=public
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://moviehub:moviehub-local-only@postgres:5432/moviehub?schema=public
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: moviehub
+      S3_ACCESS_KEY_ID: moviehub-local
+      S3_SECRET_ACCESS_KEY: moviehub-local-only
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_SECURE: "false"
+      EMAIL_FROM: MovieHub Local <noreply@localhost>
+    depends_on:
+      postgres:
+        condition: service_healthy
+      create-media-bucket:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    ports:
+      - "5000:5000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/health/live').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres_data:
+  minio_data:
